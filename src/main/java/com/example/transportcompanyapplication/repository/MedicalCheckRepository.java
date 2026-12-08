@@ -11,7 +11,7 @@ public interface MedicalCheckRepository extends ExtendedRepository<MedicalCheck,
             "AND CAST(checked_at AS date) = current_date ORDER BY id DESC LIMIT 1", nativeQuery = true)
     MedicalCheck findTodayByDriver(Long driverId);
 
-    @Query(value = "SELECT max(id) FROM medical_checks WHERE driver_id = ?1 AND admitted " +
-            "AND CAST(checked_at AS date) = current_date", nativeQuery = true)
+    // последнее заключение медосмотра за сутки, если водитель допущен
+    @Query(value = "SELECT id FROM last_medical_check(CAST(?1 AS integer)) WHERE admitted", nativeQuery = true)
     Long findTodayAdmittedId(Long driverId);
 }
