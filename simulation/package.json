@@ -1,0 +1,8 @@
+{
+  "name": "transport-company-simulation",
+  "version": "1.0.0",
+  "description": "Имитация бортовых устройств, передающих координаты транспортных средств",
+  "type": "commonjs",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node simulate.js" }
+}

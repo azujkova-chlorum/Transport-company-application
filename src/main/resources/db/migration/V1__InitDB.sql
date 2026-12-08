@@ -1,370 +1,221 @@
---Table financial_report_data
---------------------------------------------------------------------
-create table financial_report_data
-(
-    id               serial
-        constraint financial_report_data_pkey
-            primary key,
-    num_working_days integer not null,
-    to1_cost         integer not null,
-    to2_cost         integer not null,
-    kr_cost          integer not null
+-- =================================================================
+-- Учет транспортных средств, пробега и технического обслуживания
+-- =================================================================
+
+-- Исходные данные для финансового прогноза
+CREATE TABLE financial_report_data (
+    id               SERIAL PRIMARY KEY,
+    num_working_days INTEGER NOT NULL
+                     CHECK (num_working_days BETWEEN 1 AND 366),
+    to1_cost         INTEGER NOT NULL CHECK (to1_cost >= 0),
+    to2_cost         INTEGER NOT NULL CHECK (to2_cost >= 0),
+    kr_cost          INTEGER NOT NULL CHECK (kr_cost >= 0)
 );
 
-alter table financial_report_data
-    owner to postgres;
---------------------------------------------------------------------
-
---Table drivers
---------------------------------------------------------------------
-create table drivers
-(
-    id              serial
-        constraint drivers_pkey
-            primary key,
-    last_name       varchar not null,
-    first_name      varchar not null,
-    middle_name     varchar not null,
-    driving_license varchar not null
-        constraint drivers_driving_license_key
-            unique,
-    license_valid_to date not null default '2030-01-01'
+-- Условия эксплуатации для корректирования нормативов
+CREATE TABLE correcting_data (
+    id           SERIAL PRIMARY KEY,
+    city_type    VARCHAR NOT NULL,
+    climate_type VARCHAR NOT NULL,
+    relief_type  VARCHAR NOT NULL,
+    road_type    VARCHAR NOT NULL
 );
 
-alter table drivers
-    owner to postgres;
---------------------------------------------------------------------
-
-create table if not exists correcting_data (
-    id serial constraint correcting_data_pkey primary key,
-    city_type varchar not null,
-    climate_type varchar not null,
-    relief_type varchar not null,
-    road_type varchar not null
-);
-alter table correcting_data
-    owner to postgres;
-
-INSERT INTO correcting_data VALUES (1, 'SMALL', 'TEMPERATE', 'R1', 'D1');
-
---Table cars
---------------------------------------------------------------------
-create table cars
-(
-    id               serial
-        constraint cars_pkey
-            primary key,
-    brand            varchar        not null,
-    model            varchar        not null,
-    year             numeric(4)     not null,
-    kilometrage      numeric(11, 3) not null,
-    license_plate    varchar        not null
-        constraint cars_license_plate_key
-            unique,
-    normative_to1    numeric(5)     not null,
-    normative_to2    numeric(5)     not null,
-    normative_kr    numeric(8)     not null,
-    fact_to1    numeric(8, 3)     not null,
-    fact_to2    numeric(8, 3)     not null,
-    fact_kr    numeric(11, 3)     not null,
-    km_before_to1 numeric(8, 3)     not null,
-    km_before_to2 numeric(8, 3)     not null,
-    km_before_kr       numeric(11, 3)     not null,
-    latitude         numeric(9, 6)  not null,
-    longitude        numeric(9, 6)  not null,
-    avg_kilometrage numeric(8, 3),
-    garage_no varchar(10)
-        constraint cars_garage_no_key
-            unique,
-    vehicle_class varchar(2) not null default 'M3'
-        constraint cars_vehicle_class_check
-            check (vehicle_class in ('M2', 'M3')),
-    status varchar(10) not null default 'READY'
-        constraint cars_status_check
-            check (status in ('READY', 'ON_LINE', 'BLOCKED')),
-    driver_id        integer
-        constraint cars_driver_id_key
-            unique
-        constraint cars_driver_id_fkey
-            references drivers
-            on delete restrict
+CREATE TABLE drivers (
+    id               SERIAL PRIMARY KEY,
+    last_name        VARCHAR NOT NULL,
+    first_name       VARCHAR NOT NULL,
+    middle_name      VARCHAR NOT NULL,
+    driving_license  VARCHAR NOT NULL UNIQUE,
+    license_valid_to DATE    NOT NULL DEFAULT DATE '2030-01-01'
 );
 
-alter table cars
-    owner to postgres;
---------------------------------------------------------------------
-
-
-
---Table history
---------------------------------------------------------------------
-create table history
-(
-    id          serial
-        constraint history_pkey
-            primary key,
-    car_id      integer       not null
-        constraint history_car_id_fkey
-            references cars
-            on delete cascade,
-    h_date      date          not null,
-    kilometrage numeric(7, 3) not null
+CREATE TABLE cars (
+    id              SERIAL PRIMARY KEY,
+    garage_no       VARCHAR(10) UNIQUE,
+    license_plate   VARCHAR     NOT NULL UNIQUE,
+    brand           VARCHAR     NOT NULL,
+    model           VARCHAR     NOT NULL,
+    year            NUMERIC(4)  NOT NULL,
+    vehicle_class   VARCHAR(2)  NOT NULL DEFAULT 'M3'
+                    CHECK (vehicle_class IN ('M2', 'M3')),
+    status          VARCHAR(10) NOT NULL DEFAULT 'READY'
+                    CHECK (status IN ('READY', 'ON_LINE', 'BLOCKED')),
+    driver_id       INTEGER UNIQUE REFERENCES drivers ON DELETE RESTRICT,
+    -- пробег: общий, среднесуточный, нормативы и остатки до воздействий
+    kilometrage     NUMERIC(11, 3) NOT NULL DEFAULT 0
+                    CHECK (kilometrage >= 0),
+    avg_kilometrage NUMERIC(8, 3),
+    normative_to1   NUMERIC(5)     NOT NULL,
+    normative_to2   NUMERIC(5)     NOT NULL,
+    normative_kr    NUMERIC(8)     NOT NULL,
+    fact_to1        NUMERIC(8, 3)  NOT NULL,
+    fact_to2        NUMERIC(8, 3)  NOT NULL,
+    fact_kr         NUMERIC(11, 3) NOT NULL,
+    km_before_to1   NUMERIC(8, 3)  NOT NULL,
+    km_before_to2   NUMERIC(8, 3)  NOT NULL,
+    km_before_kr    NUMERIC(11, 3) NOT NULL,
+    -- последнее известное местоположение
+    latitude        NUMERIC(9, 6)  NOT NULL
+                    CHECK (latitude BETWEEN -90 AND 90),
+    longitude       NUMERIC(9, 6)  NOT NULL
+                    CHECK (longitude BETWEEN -180 AND 180)
 );
 
-alter table history
-    owner to postgres;
---------------------------------------------------------------------
+-- Журнал координат за текущие сутки
+CREATE TABLE log (
+    id          SERIAL PRIMARY KEY,
+    car_id      INTEGER       NOT NULL REFERENCES cars ON DELETE CASCADE,
+    latitude    NUMERIC(9, 6) NOT NULL,
+    longitude   NUMERIC(9, 6) NOT NULL,
+    log_time    TIMESTAMP     NOT NULL DEFAULT now(),
+    kilometrage NUMERIC(7, 3)
+);
+CREATE INDEX log_car_id_idx ON log (car_id);
 
-
-
-
---Table log
---------------------------------------------------------------------
-create table log
-(
-    id          serial
-        constraint log_pkey
-            primary key,
-    car_id      integer                             not null
-        constraint log_car_id_fkey
-            references cars
-            on delete cascade,
-    latitude    numeric(9, 6)                       not null,
-    longitude   numeric(9, 6)                       not null,
-    log_time    timestamp default CURRENT_TIMESTAMP not null,
-    kilometrage numeric(7, 3)
+-- Суточный пробег: одна строка на транспортное средство и дату
+CREATE TABLE history (
+    id          SERIAL PRIMARY KEY,
+    car_id      INTEGER       NOT NULL REFERENCES cars ON DELETE CASCADE,
+    h_date      DATE          NOT NULL,
+    kilometrage NUMERIC(7, 3) NOT NULL,
+    UNIQUE (car_id, h_date)
 );
 
-alter table log
-    owner to postgres;
---------------------------------------------------------------------
-
-
-
---Table users
---------------------------------------------------------------------
-create table users
-(
-    id       serial
-        constraint users_pkey
-            primary key,
-    login    varchar not null
-        constraint users_login_key
-            unique,
-    password varchar not null
+CREATE TABLE users (
+    id       SERIAL PRIMARY KEY,
+    login    VARCHAR NOT NULL UNIQUE,
+    password VARCHAR NOT NULL          -- bcrypt-хэш
 );
 
-alter table users
-    owner to postgres;
---------------------------------------------------------------------
-
-
-
-
---Table roles
---------------------------------------------------------------------
-create table roles
-(
-    id   serial
-        constraint roles_pkey
-            primary key,
-    name varchar not null
-        constraint roles_name_key
-            unique
+CREATE TABLE roles (
+    id   SERIAL PRIMARY KEY,
+    name VARCHAR NOT NULL UNIQUE
 );
 
-alter table roles
-    owner to postgres;
---------------------------------------------------------------------
-
-
-
-
---Table user_roles
---------------------------------------------------------------------
-create table user_roles
-(
-    user_id integer not null
-        constraint user_roles_user_id_fkey
-            references users,
-    role_id integer not null
-        constraint user_roles_role_id_fkey
-            references roles,
-    constraint user_roles_user_id_role_id_key
-        unique (user_id, role_id)
+CREATE TABLE user_roles (
+    user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+    role_id INTEGER NOT NULL REFERENCES roles,
+    PRIMARY KEY (user_id, role_id)
 );
 
-alter table user_roles
-    owner to postgres;
---------------------------------------------------------------------
-
-
-
-
---Function clear_log
---------------------------------------------------------------------
-create function clear_log() returns void
-    language plpgsql
-as
-$$
-BEGIN
-
-    INSERT INTO history (car_id, h_date, kilometrage)
-    SELECT car_id, CAST(log_time AS date), SUM(kilometrage) FROM log GROUP BY(car_id, CAST(log_time AS date));
-
-    DELETE FROM log;
-
-    INSERT INTO log (car_id, latitude, longitude, kilometrage)
-    SELECT id, latitude, longitude, 0.0 FROM cars;
-    RETURN;
-END;
+-- -----------------------------------------------------------------
+-- Расстояние между точками по формуле гаверсинусов, км
+-- -----------------------------------------------------------------
+CREATE FUNCTION get_distance(lat1 NUMERIC, long1 NUMERIC,
+                             lat2 NUMERIC, long2 NUMERIC)
+RETURNS NUMERIC
+LANGUAGE sql IMMUTABLE STRICT
+AS $$
+    SELECT round((2 * 6371 * asin(least(1.0, sqrt(
+               sin(radians(lat2 - lat1) / 2) ^ 2
+             + cos(radians(lat1)) * cos(radians(lat2))
+               * sin(radians(long2 - long1) / 2) ^ 2))))::numeric, 3);
 $$;
 
-alter function clear_log() owner to postgres;
---------------------------------------------------------------------
-
-
-
-
---Function get_distance
---------------------------------------------------------------------
-create function get_distance(lat1 numeric, long1 numeric, lat2 numeric, long2 numeric) returns numeric
-    language plpgsql
-as
-$$
-DECLARE
-    lt1 numeric;
-    lg1 numeric;
-    lt2 numeric;
-    lg2 numeric;
+-- -----------------------------------------------------------------
+-- Начальная точка журнала для нового транспортного средства
+-- -----------------------------------------------------------------
+CREATE FUNCTION log_initial_position() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
-    lt1 = radians(lat1);
-    lt2 = radians(lat2);
-    lg1 = radians(long1);
-    lg2 = radians(long2);
-    RETURN round(CAST((2 * 6371 * asin(sqrt(power(sin((lt2-lt1)/2),2) + cos(lt1) * cos(lt2) * power((lg2-lg1)/2,2))))AS numeric),3);
-END;
-$$;
-
-alter function get_distance(numeric, numeric, numeric, numeric) owner to postgres;
---------------------------------------------------------------------
-
-
-
-
---Trigger insert_car
---------------------------------------------------------------------
-create function insert_car() returns trigger
-    language plpgsql
-as
-$$
-BEGIN
-
     INSERT INTO log (car_id, latitude, longitude, kilometrage)
     VALUES (NEW.id, NEW.latitude, NEW.longitude, 0);
     RETURN NEW;
-
 END;
 $$;
 
-alter function insert_car() owner to postgres;
---------------------------------------------------------------------
+CREATE TRIGGER trg_car_inserted
+    AFTER INSERT ON cars
+    FOR EACH ROW EXECUTE FUNCTION log_initial_position();
 
-
-
---Trigger update_position
---------------------------------------------------------------------
-create function update_position() returns trigger
-    language plpgsql
-as
-$$
+-- -----------------------------------------------------------------
+-- Пересчет пробега при поступлении новых координат.
+-- Триггер BEFORE изменяет саму обновляемую строку, поэтому
+-- повторный UPDATE таблицы cars не нужен.
+-- -----------------------------------------------------------------
+CREATE FUNCTION update_position() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 DECLARE
-    distance numeric;
-
+    step NUMERIC := get_distance(OLD.latitude, OLD.longitude,
+                                 NEW.latitude, NEW.longitude);
 BEGIN
-
-    IF OLD.latitude = NEW.latitude AND OLD.longitude = NEW.longitude THEN
-        RETURN NEW;
-    END IF;
-
-    distance := get_distance(OLD.latitude, OLD.longitude, NEW.latitude, NEW.longitude);
-
     INSERT INTO log (car_id, latitude, longitude, kilometrage)
-    VALUES (NEW.id, NEW.latitude, NEW.longitude, distance);
+    VALUES (NEW.id, NEW.latitude, NEW.longitude, step);
 
-    UPDATE cars SET
-                    kilometrage = OLD.kilometrage + distance,
-                    km_before_to1 = OLD.km_before_to1 - distance,
-                    km_before_to2 = OLD.km_before_to2 - distance,
-                    km_before_kr = OLD.km_before_kr - distance
-    WHERE id = OLD.id;
-
+    NEW.kilometrage   := OLD.kilometrage   + step;
+    NEW.km_before_to1 := OLD.km_before_to1 - step;
+    NEW.km_before_to2 := OLD.km_before_to2 - step;
+    NEW.km_before_kr  := OLD.km_before_kr  - step;
     RETURN NEW;
 END;
 $$;
 
-alter function update_position() owner to postgres;
---------------------------------------------------------------------
+CREATE TRIGGER trg_car_moved
+    BEFORE UPDATE OF latitude, longitude ON cars
+    FOR EACH ROW
+    WHEN (OLD.latitude  IS DISTINCT FROM NEW.latitude
+       OR OLD.longitude IS DISTINCT FROM NEW.longitude)
+    EXECUTE FUNCTION update_position();
 
-CREATE TRIGGER insert_new_car AFTER INSERT ON public.cars FOR EACH ROW EXECUTE FUNCTION public.insert_car();
-CREATE TRIGGER update_car_position AFTER UPDATE OF latitude, longitude ON public.cars FOR EACH ROW EXECUTE FUNCTION public.update_position();
+-- -----------------------------------------------------------------
+-- Ежесуточный перенос пробега из журнала в историю.
+-- DELETE ... RETURNING переносит строки одной операцией, поэтому
+-- координаты, пришедшие во время переноса, не теряются.
+-- -----------------------------------------------------------------
+CREATE FUNCTION clear_log() RETURNS void
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    WITH moved AS (
+        DELETE FROM log
+        RETURNING car_id, log_time::date AS day,
+                  coalesce(kilometrage, 0) AS km
+    )
+    INSERT INTO history AS h (car_id, h_date, kilometrage)
+    SELECT car_id, day, sum(km)
+    FROM moved
+    GROUP BY car_id, day
+    ON CONFLICT (car_id, h_date)
+        DO UPDATE SET kilometrage = h.kilometrage + EXCLUDED.kilometrage;
 
+    -- точка отсчета для пробега следующих суток
+    INSERT INTO log (car_id, latitude, longitude, kilometrage)
+    SELECT id, latitude, longitude, 0 FROM cars;
+END;
+$$;
 
-INSERT INTO roles(name) VALUES ('ROLE_ADMIN');
-INSERT INTO roles(name) VALUES ('ROLE_DISPATCHER');
-INSERT INTO roles(name) VALUES ('ROLE_DEVICE');
+-- -----------------------------------------------------------------
+-- Начальные данные
+-- -----------------------------------------------------------------
+INSERT INTO correcting_data
+    (city_type, climate_type, relief_type, road_type)
+VALUES ('SMALL', 'TEMPERATE', 'R1', 'D1');
 
-INSERT INTO users(login, password) VALUES ('Технический директор', '$2a$10$lvTz1UkNrp1fT8co9vrx3OLNcJ3wKlXf7kx7q.n0KILl9KgxjX0Wu');
-INSERT INTO user_roles(user_id, role_id) VALUES (1,1);
+INSERT INTO financial_report_data
+    (num_working_days, to1_cost, to2_cost, kr_cost)
+VALUES (365, 10000, 20000, 150000);
 
-INSERT INTO users(login, password) VALUES ('Устройство', '$2a$10$lvTz1UkNrp1fT8co9vrx3OLNcJ3wKlXf7kx7q.n0KILl9KgxjX0Wu');
-INSERT INTO user_roles(user_id, role_id) VALUES (2,3);
+INSERT INTO roles (name)
+VALUES ('ROLE_ADMIN'), ('ROLE_DISPATCHER'), ('ROLE_DEVICE');
 
-INSERT INTO users(login, password) VALUES ('Диспетчер', '$2a$10$lvTz1UkNrp1fT8co9vrx3OLNcJ3wKlXf7kx7q.n0KILl9KgxjX0Wu');
-INSERT INTO user_roles(user_id, role_id) VALUES (3,2);
+-- Учетные записи по умолчанию; пароли меняются при вводе в эксплуатацию
+INSERT INTO users (login, password)
+SELECT login, '$2a$10$lvTz1UkNrp1fT8co9vrx3OLNcJ3wKlXf7kx7q.n0KILl9KgxjX0Wu'
+FROM unnest(ARRAY['Технический директор', 'Устройство', 'Диспетчер'])
+     WITH ORDINALITY AS t(login, n)
+ORDER BY n;
 
-INSERT INTO financial_report_data(num_working_days, to1_cost, to2_cost, kr_cost) VALUES (365, 10000, 20000, 150000);
+INSERT INTO user_roles (user_id, role_id)
+SELECT u.id, r.id
+FROM (VALUES ('Технический директор', 'ROLE_ADMIN'),
+             ('Устройство',           'ROLE_DEVICE'),
+             ('Диспетчер',            'ROLE_DISPATCHER')) AS m(login, role)
+JOIN users u ON u.login = m.login
+JOIN roles r ON r.name  = m.role;
 
-INSERT INTO drivers(last_name, first_name, middle_name, driving_license) VALUES ('Потапов', 'Андрей', 'Фёдорович', '16 15 549854');
-INSERT INTO drivers(last_name, first_name, middle_name, driving_license) VALUES ('Иванов', 'Генадий', 'Дмитриевич', '32 02 950856');
-INSERT INTO drivers(last_name, first_name, middle_name, driving_license) VALUES ('Кириллов', 'Иван', 'Николаевич', '56 07 303057');
-INSERT INTO drivers(last_name, first_name, middle_name, driving_license) VALUES ('Косаткин', 'Александр', 'Алексеевич', '68 48 455310');
-INSERT INTO drivers(last_name, first_name, middle_name, driving_license) VALUES ('Воробьев', 'Глеб', 'Генадьевич', '25 06 032930');
-INSERT INTO drivers(last_name, first_name, middle_name, driving_license) VALUES ('Бобров', 'Евгений', 'Михайлович', '30 09 775825');
-INSERT INTO drivers(last_name, first_name, middle_name, driving_license) VALUES ('Буянов', 'Никита', 'Евгеньевич', '77 59 389747');
-INSERT INTO drivers(last_name, first_name, middle_name, driving_license) VALUES ('Воробьев', 'Михаил', 'Константинович', '59 64 829173');
-INSERT INTO drivers(last_name, first_name, middle_name, driving_license) VALUES ('Сидоров', 'Роман', 'Васильевич', '64 04 232815');
-INSERT INTO drivers(last_name, first_name, middle_name, driving_license) VALUES ('Грязнов', 'Никита', 'Александрович', '18 60 422228');
-
-INSERT INTO cars(brand, model, year, kilometrage, license_plate, normative_to1, normative_to2, normative_kr, fact_to1, fact_to2, fact_kr, km_before_to1, km_before_to2, km_before_kr, latitude, longitude, avg_kilometrage, driver_id) VALUES
-    ('ПАЗ', '3205', 2014, 412300, 'Y516YE152', 3500, 14000, 320000, 2800, 11200, 256000, 1850, 9100, 163700, 56.21990417154902, 43.937407852453845, 210, 1);
-
-INSERT INTO cars(brand, model, year, kilometrage, license_plate, normative_to1, normative_to2, normative_kr, fact_to1, fact_to2, fact_kr, km_before_to1, km_before_to2, km_before_kr, latitude, longitude, avg_kilometrage, driver_id) VALUES
-    ('ПАЗ', 'Вектор Next', 2019, 236800, 'A007OE152', 3500, 14000, 320000, 2800, 11200, 256000, 640, 5900, 19200, 56.316663891500895, 43.98327933667687, 235, 2);
-
-INSERT INTO cars(brand, model, year, kilometrage, license_plate, normative_to1, normative_to2, normative_kr, fact_to1, fact_to2, fact_kr, km_before_to1, km_before_to2, km_before_kr, latitude, longitude, avg_kilometrage, driver_id) VALUES
-    ('ЛиАЗ', '5292', 2017, 318400, 'P666HP152', 3500, 14000, 380000, 2800, 11200, 304000, -120, 2300, -14400, 56.257559444121654, 44.00961905427317, 260, 3);
-
-INSERT INTO cars(brand, model, year, kilometrage, license_plate, normative_to1, normative_to2, normative_kr, fact_to1, fact_to2, fact_kr, km_before_to1, km_before_to2, km_before_kr, latitude, longitude, avg_kilometrage, driver_id) VALUES
-    ('ЛиАЗ', '6274 (электробус)', 2021, 142500, 'X228XC152', 5000, 20000, 400000, 4000, 16000, 320000, 3100, 11800, 177500, 56.352712, 44.057927, 190, 4);
-
-INSERT INTO cars(brand, model, year, kilometrage, license_plate, normative_to1, normative_to2, normative_kr, fact_to1, fact_to2, fact_kr, km_before_to1, km_before_to2, km_before_kr, latitude, longitude, avg_kilometrage, driver_id) VALUES
-    ('НефАЗ', '5299', 2016, 365200, 'M322AT152', 3500, 14000, 400000, 2800, 11200, 320000, 2700, 10200, 154800, 56.288791, 43.892313, 240, 5);
-
-INSERT INTO cars(brand, model, year, kilometrage, license_plate, normative_to1, normative_to2, normative_kr, fact_to1, fact_to2, fact_kr, km_before_to1, km_before_to2, km_before_kr, latitude, longitude, avg_kilometrage, driver_id) VALUES
-    ('ГАЗ', 'ГАЗель NEXT', 2021, 198600, 'B995MK152', 4000, 16000, 250000, 3200, 12800, 200000, 95, 7400, 1400, 56.309760, 43.768631, 280, 6);
-
-INSERT INTO cars(brand, model, year, kilometrage, license_plate, normative_to1, normative_to2, normative_kr, fact_to1, fact_to2, fact_kr, km_before_to1, km_before_to2, km_before_kr, latitude, longitude, avg_kilometrage, driver_id) VALUES
-    ('КАМАЗ', '6282 (электробус)', 2022, 96300, 'O762TY152', 5000, 20000, 400000, 4000, 16000, 320000, 2250, 13300, 223700, 56.200315, 43.890134, 180, 7);
-
-INSERT INTO cars(brand, model, year, kilometrage, license_plate, normative_to1, normative_to2, normative_kr, fact_to1, fact_to2, fact_kr, km_before_to1, km_before_to2, km_before_kr, latitude, longitude, avg_kilometrage, driver_id) VALUES
-    ('ПАЗ', 'Вектор Next', 2020, 188900, 'C342XC152', 3500, 14000, 320000, 2800, 11200, 256000, 1400, 3600, 67100, 56.243411, 44.085328, 225, 8);
-
-INSERT INTO cars(brand, model, year, kilometrage, license_plate, normative_to1, normative_to2, normative_kr, fact_to1, fact_to2, fact_kr, km_before_to1, km_before_to2, km_before_kr, latitude, longitude, avg_kilometrage, driver_id) VALUES
-    ('МАЗ', '203', 2013, 451700, 'P746BT152', 3500, 14000, 400000, 2800, 11200, 320000, 2980, 12400, -61700, 56.299817, 44.066605, 250, 9);
-
-INSERT INTO cars(brand, model, year, kilometrage, license_plate, normative_to1, normative_to2, normative_kr, fact_to1, fact_to2, fact_kr, km_before_to1, km_before_to2, km_before_kr, latitude, longitude, avg_kilometrage, driver_id) VALUES
-    ('ГАЗ', 'ГАЗель NEXT Citiline', 2022, 121400, 'T523KT152', 4000, 16000, 250000, 3200, 12800, 200000, 2300, 1500, 128600, 56.339637, 43.924463, 300, 10);
 
 --------------------------------------------------------------------
 -- Контроль выпуска на линию: предрейсовый контроль, медосмотры,
@@ -426,13 +277,44 @@ CREATE TABLE waybills (
     car_id           integer   NOT NULL REFERENCES cars,
     driver_id        integer   NOT NULL REFERENCES drivers,
     route_id         integer   NOT NULL REFERENCES routes,
-    inspection_id    integer   REFERENCES inspections,
-    medical_check_id integer   REFERENCES medical_checks,
+    inspection_id    integer   NOT NULL REFERENCES inspections,
+    medical_check_id integer   NOT NULL REFERENCES medical_checks,
     issued_at        timestamp NOT NULL DEFAULT now(),
     kilometrage_out  numeric(11, 3),
     kilometrage_in   numeric(11, 3),
     closed_at        timestamp
 );
+
+-- не более одного открытого путевого листа на ТС и на водителя
+CREATE UNIQUE INDEX waybills_open_car_idx
+    ON waybills (car_id) WHERE closed_at IS NULL;
+CREATE UNIQUE INDEX waybills_open_driver_idx
+    ON waybills (driver_id) WHERE closed_at IS NULL;
+
+-- Последний завершенный предрейсовый контроль ТС за текущие сутки
+CREATE FUNCTION last_pre_inspection(p_car integer)
+    RETURNS inspections
+    LANGUAGE sql STABLE
+AS
+$$
+    SELECT * FROM inspections
+     WHERE car_id = p_car AND kind = 'PRE' AND passed IS NOT NULL
+       AND inspected_at::date = current_date
+     ORDER BY inspected_at DESC, id DESC
+     LIMIT 1;
+$$;
+
+-- Последнее заключение медосмотра водителя за текущие сутки
+CREATE FUNCTION last_medical_check(p_driver integer)
+    RETURNS medical_checks
+    LANGUAGE sql STABLE
+AS
+$$
+    SELECT * FROM medical_checks
+     WHERE driver_id = p_driver AND checked_at::date = current_date
+     ORDER BY checked_at DESC, id DESC
+     LIMIT 1;
+$$;
 
 CREATE FUNCTION check_release(p_car integer, p_driver integer)
     RETURNS TABLE (reason text)
@@ -445,10 +327,16 @@ BEGIN
         RETURN NEXT;
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM inspections
-                   WHERE car_id = p_car AND kind = 'PRE' AND passed
-                     AND inspected_at::date = current_date) THEN
-        reason := 'Не пройден предрейсовый контроль технического состояния';
+    IF EXISTS (SELECT 1 FROM work_orders
+               WHERE car_id = p_car AND status <> 'CLOSED') THEN
+        reason := 'По ТС есть незакрытые заявки на ремонт';
+        RETURN NEXT;
+    END IF;
+
+    -- учитывается только последний результат контроля за сутки
+    IF NOT coalesce((last_pre_inspection(p_car)).passed, false) THEN
+        reason := 'Не пройден предрейсовый контроль '
+                  || 'технического состояния';
         RETURN NEXT;
     END IF;
 
@@ -460,10 +348,15 @@ BEGIN
         RETURN NEXT;
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM medical_checks
-                   WHERE driver_id = p_driver AND admitted
-                     AND checked_at::date = current_date) THEN
+    -- учитывается только последнее заключение медосмотра за сутки
+    IF NOT coalesce((last_medical_check(p_driver)).admitted, false) THEN
         reason := 'Водитель не допущен по результатам медосмотра';
+        RETURN NEXT;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM waybills
+               WHERE driver_id = p_driver AND closed_at IS NULL) THEN
+        reason := 'Водитель уже находится на линии';
         RETURN NEXT;
     END IF;
 
@@ -482,8 +375,29 @@ AS
 $$
 DECLARE
     v_car     integer;
+    v_missing text;
     v_defects text;
 BEGIN
+    SELECT car_id INTO v_car
+      FROM inspections
+     WHERE id = p_inspection AND passed IS NULL
+       FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Проверка % не найдена или уже завершена',
+                        p_inspection;
+    END IF;
+
+    -- все критичные пункты чек-листа должны быть заполнены
+    SELECT string_agg(ci.name, '; ') INTO v_missing
+      FROM check_items ci
+     WHERE ci.is_critical
+       AND NOT EXISTS (SELECT 1 FROM inspection_results r
+                       WHERE r.inspection_id = p_inspection
+                         AND r.check_item_id = ci.id);
+    IF v_missing IS NOT NULL THEN
+        RAISE EXCEPTION 'Не заполнены пункты чек-листа: %', v_missing;
+    END IF;
+
     SELECT string_agg(ci.name || coalesce(': ' || r.comment, ''), '; ')
       INTO v_defects
       FROM inspection_results r
@@ -492,8 +406,7 @@ BEGIN
        AND NOT r.ok AND ci.is_critical;
 
     UPDATE inspections SET passed = (v_defects IS NULL)
-     WHERE id = p_inspection
-    RETURNING car_id INTO v_car;
+     WHERE id = p_inspection;
 
     IF v_defects IS NOT NULL THEN
         UPDATE cars SET status = 'BLOCKED' WHERE id = v_car;
@@ -510,14 +423,34 @@ CREATE FUNCTION waybill_before_insert() RETURNS trigger
 AS
 $$
 DECLARE
-    v_reasons text;
+    v_reasons    text;
+    v_inspection integer;
+    v_medical    integer;
 BEGIN
+    -- блокировка строк ТС и водителя: параллельный запрос на выпуск
+    -- дождется завершения этой транзакции и увидит новый статус
+    PERFORM 1 FROM cars    WHERE id = NEW.car_id    FOR UPDATE;
+    PERFORM 1 FROM drivers WHERE id = NEW.driver_id FOR UPDATE;
+
     SELECT string_agg(reason, '; ') INTO v_reasons
       FROM check_release(NEW.car_id, NEW.driver_id);
 
     IF v_reasons IS NOT NULL THEN
         RAISE EXCEPTION 'Выпуск на линию запрещен: %', v_reasons;
     END IF;
+
+    -- путевой лист ссылается на осмотры, по которым разрешен выпуск
+    v_inspection := (last_pre_inspection(NEW.car_id)).id;
+    v_medical    := (last_medical_check(NEW.driver_id)).id;
+    IF (NEW.inspection_id IS NOT NULL
+        AND NEW.inspection_id <> v_inspection)
+       OR (NEW.medical_check_id IS NOT NULL
+           AND NEW.medical_check_id <> v_medical) THEN
+        RAISE EXCEPTION
+            'Путевой лист ссылается не на действующие результаты контроля';
+    END IF;
+    NEW.inspection_id    := v_inspection;
+    NEW.medical_check_id := v_medical;
 
     SELECT kilometrage INTO NEW.kilometrage_out
       FROM cars WHERE id = NEW.car_id;
@@ -572,9 +505,11 @@ INSERT INTO roles(name) VALUES ('ROLE_INSPECTOR'), ('ROLE_MEDIC'),
                                ('ROLE_MECHANIC');
 
 -- Пользователи: контролер, медицинский работник, мастер
-INSERT INTO users(login, password) VALUES ('Контролер', '$2a$10$ro7QWN5Sa37tKPZHZlIdTOogeDxCr9K7QkzYuOEMX27FAWSSrB1A2'),
-                                          ('Медик', '$2a$10$ro7QWN5Sa37tKPZHZlIdTOogeDxCr9K7QkzYuOEMX27FAWSSrB1A2'),
-                                          ('Мастер', '$2a$10$ro7QWN5Sa37tKPZHZlIdTOogeDxCr9K7QkzYuOEMX27FAWSSrB1A2');
+INSERT INTO users (login, password)
+SELECT login, '$2a$10$ro7QWN5Sa37tKPZHZlIdTOogeDxCr9K7QkzYuOEMX27FAWSSrB1A2'
+FROM unnest(ARRAY['Контролер', 'Медик', 'Мастер'])
+     WITH ORDINALITY AS t(login, n)
+ORDER BY n;
 INSERT INTO user_roles(user_id, role_id)
 SELECT u.id, r.id FROM users u JOIN roles r
   ON (u.login, r.name) IN (('Контролер', 'ROLE_INSPECTOR'),
@@ -588,13 +523,6 @@ INSERT INTO routes(number, name) VALUES
     ('А-2',  'Мещерское озеро — пл. Горького'),
     ('А-40', 'Автозавод — Нижегородская ярмарка'),
     ('Э-12', 'Мещерское озеро — Щербинки (электробус)');
-
--- Гаражные номера и категории ТС
-UPDATE cars SET garage_no = lpad(id::text, 3, '0'),
-                vehicle_class = CASE WHEN brand = 'ГАЗ' THEN 'M2' ELSE 'M3' END;
-
--- У одного водителя истек срок водительского удостоверения (для демонстрации)
-UPDATE drivers SET license_valid_to = '2026-11-30' WHERE id = 9;
 
 INSERT INTO check_items(name, is_critical) VALUES
     ('Тормозная система', TRUE),

@@ -16,8 +16,8 @@ public interface InspectionRepository extends ExtendedRepository<Inspection, Lon
             "AND CAST(inspected_at AS date) = current_date ORDER BY id DESC LIMIT 1", nativeQuery = true)
     Inspection findTodayPreTrip(Long carId);
 
-    @Query(value = "SELECT max(id) FROM inspections WHERE car_id = ?1 AND kind = 'PRE' AND passed " +
-            "AND CAST(inspected_at AS date) = current_date", nativeQuery = true)
+    // последний завершенный предрейсовый контроль за сутки, если он пройден
+    @Query(value = "SELECT id FROM last_pre_inspection(CAST(?1 AS integer)) WHERE passed", nativeQuery = true)
     Long findTodayPassedId(Long carId);
 
     @Query(value = "SELECT ci.name || coalesce(': ' || r.comment, '') FROM inspection_results r " +
