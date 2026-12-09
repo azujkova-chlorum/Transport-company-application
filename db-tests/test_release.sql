@@ -1,5 +1,5 @@
 -- Сценарные тесты логики учета пробега и контроля выпуска на линию.
--- Запуск на пустой базе после init_db.sql:
+-- Запуск на пустой базе после миграций Flyway:
 --   psql -d <база> -v ON_ERROR_STOP=1 -f test_release.sql
 -- При ошибке скрипт останавливается на первой непройденной проверке.
 
@@ -17,8 +17,8 @@ CREATE FUNCTION pg_temp.inspect(p_car integer, p_bad text)
 RETURNS boolean LANGUAGE plpgsql AS $$
 DECLARE v_id integer;
 BEGIN
-    INSERT INTO inspections (car_id, inspector_id, kind)
-    VALUES (p_car, (SELECT id FROM users WHERE login = 'Контролер'), 'PRE')
+    INSERT INTO inspections (car_id, inspector_id, kind, inspected_at)
+    VALUES (p_car, (SELECT id FROM users WHERE login = 'Контролер'), 'PRE', clock_timestamp())
     RETURNING id INTO v_id;
     INSERT INTO inspection_results (inspection_id, check_item_id, ok, comment)
     SELECT v_id, id, name IS DISTINCT FROM p_bad,
@@ -28,8 +28,8 @@ BEGIN
 END $$;
 
 INSERT INTO drivers (last_name, first_name, middle_name, driving_license)
-VALUES ('Иванов', 'Иван', 'Иванович', '5212 000001'),
-       ('Петров', 'Петр', 'Петрович', '5212 000002');
+VALUES ('Тестовый', 'Первый', 'Сценарий', 'TEST-SQL-01'),
+       ('Тестовый', 'Второй', 'Сценарий', 'TEST-SQL-02');
 INSERT INTO cars (brand, model, year, kilometrage, license_plate,
                   normative_to1, normative_to2, normative_kr,
                   fact_to1, fact_to2, fact_kr,
@@ -45,6 +45,8 @@ DECLARE
     v_km  numeric;
     v_ok  boolean;
     v_wb  waybills;
+    v_plan integer;
+    v_closed_at timestamp;
 BEGIN
     -- 1. Пробег по координатам
     UPDATE cars SET latitude = 56.3009 WHERE id = 1;
@@ -83,7 +85,7 @@ BEGIN
         INSERT INTO waybills (number, car_id, driver_id, route_id)
         VALUES ('W-1', 1, 1, 1);
         RAISE EXCEPTION 'выпуск заблокированного ТС';
-    EXCEPTION WHEN raise_exception THEN
+    EXCEPTION WHEN SQLSTATE 'PT409' THEN
         ASSERT SQLERRM LIKE 'Выпуск на линию запрещен:%ТС заблокировано%', SQLERRM;
     END;
     RAISE NOTICE 'OK 4: неисправность блокирует ТС и создает заявку';
@@ -98,7 +100,7 @@ BEGIN
     RAISE NOTICE 'OK 5: завершенную проверку нельзя завершить повторно';
 
     -- 6. Закрытие заявки снимает блокировку
-    UPDATE work_orders SET status = 'CLOSED', closed_at = now() WHERE car_id = 1;
+    UPDATE work_orders SET status = 'CLOSED' WHERE car_id = 1 AND source = 'INSPECTION';
     ASSERT (SELECT status FROM cars WHERE id = 1) = 'READY';
     RAISE NOTICE 'OK 6: после ремонта блокировка снята';
 
@@ -109,8 +111,10 @@ BEGIN
     VALUES (1, 'DRIVER', 'стучит подвеска');
     ASSERT pg_temp.reasons(1, 1) = 'По ТС есть незакрытые заявки на ремонт',
         pg_temp.reasons(1, 1);
-    UPDATE work_orders SET status = 'CLOSED', closed_at = now()
-     WHERE car_id = 1 AND source = 'DRIVER';
+    UPDATE work_orders SET status = 'CLOSED' WHERE car_id = 1 AND source = 'DRIVER';
+    ASSERT pg_temp.reasons(1, 1) LIKE '%Нужен повторный контроль%';
+    v_ok := pg_temp.inspect(1, NULL);
+    ASSERT v_ok;
     RAISE NOTICE 'OK 7: незакрытая заявка на ремонт запрещает выпуск';
 
     -- 8. Учитывается последнее заключение медосмотра
@@ -150,7 +154,7 @@ BEGIN
 
     -- 12. Возврат с линии
     UPDATE cars SET latitude = 56.3109 WHERE id = 1;
-    UPDATE waybills SET closed_at = now() WHERE number = 'W-3';
+    UPDATE waybills SET closed_at = clock_timestamp() WHERE number = 'W-3';
     SELECT * INTO v_wb FROM waybills WHERE number = 'W-3';
     ASSERT v_wb.kilometrage_in > v_wb.kilometrage_out;
     ASSERT (SELECT status FROM cars WHERE id = 1) = 'READY';
@@ -170,6 +174,76 @@ BEGIN
          = (SELECT kilometrage - 1000 FROM cars WHERE id = 1);
     ASSERT (SELECT count(*) FROM log) = 2;
     RAISE NOTICE 'OK 14: суточный пробег перенесен в историю без дублей';
+
+    ASSERT pg_temp.reasons(1, 1) LIKE '%Нужен повторный контроль%';
+    v_ok := pg_temp.inspect(1, NULL);
+    ASSERT v_ok;
+    UPDATE cars SET km_before_to1 = 0 WHERE id = 1;
+    ASSERT pg_temp.reasons(1, 1) = 'Просрочено техническое обслуживание или ремонт';
+    RAISE NOTICE 'OK 15: возврат требует нового контроля, нулевой остаток запрещает выпуск';
+
+    UPDATE cars SET fact_to1 = 2800, km_before_to1 = 140 WHERE id = 2;
+    ASSERT NOT EXISTS (SELECT 1 FROM work_orders WHERE car_id = 2 AND source = 'PLAN' AND status <> 'CLOSED');
+    UPDATE cars SET km_before_to1 = 139 WHERE id = 2;
+    SELECT id INTO STRICT v_plan FROM work_orders WHERE car_id = 2 AND maint_type = 'TO1' AND status = 'OPEN';
+    UPDATE cars SET km_before_to1 = 138 WHERE id = 2;
+    ASSERT (SELECT count(*) FROM work_orders WHERE car_id = 2 AND maint_type = 'TO1' AND status = 'OPEN') = 1;
+    RAISE NOTICE 'OK 16: заявка создается только при остатке ниже 5 процентов';
+
+    BEGIN
+        INSERT INTO work_orders (car_id, source, description, maint_type)
+        VALUES (2, 'PLAN', 'дубль', 'TO1');
+        RAISE EXCEPTION 'дублирующая заявка принята';
+    EXCEPTION WHEN unique_violation THEN
+        NULL;
+    END;
+    RAISE NOTICE 'OK 17: уникальный индекс блокирует дубль при прямой вставке';
+
+    ASSERT set_work_order_status(v_plan, 'IN_PROGRESS');
+    ASSERT set_work_order_status(v_plan, 'CLOSED');
+    ASSERT (SELECT km_before_to1 FROM cars WHERE id = 2) = 2800;
+    ASSERT (SELECT km_before_to2 FROM cars WHERE id = 2) = 16000;
+    SELECT closed_at INTO v_closed_at FROM work_orders WHERE id = v_plan AND closed_reason = 'DONE';
+    ASSERT v_closed_at IS NOT NULL;
+    RAISE NOTICE 'OK 18: мастер закрывает заявку и восстанавливает только нужный остаток';
+
+    UPDATE cars SET km_before_to1 = 2500 WHERE id = 2;
+    ASSERT set_work_order_status(v_plan, 'CLOSED');
+    ASSERT (SELECT km_before_to1 FROM cars WHERE id = 2) = 2500;
+    ASSERT (SELECT closed_at FROM work_orders WHERE id = v_plan) = v_closed_at;
+    BEGIN
+        PERFORM set_work_order_status(v_plan, 'OPEN');
+        RAISE EXCEPTION 'закрытая заявка открыта повторно';
+    EXCEPTION WHEN check_violation THEN
+        ASSERT SQLERRM LIKE 'Закрытую заявку нельзя%';
+    END;
+    RAISE NOTICE 'OK 19: повторное закрытие не восстанавливает остаток, повторное открытие запрещено';
+
+    UPDATE cars SET km_before_to2 = 10, km_before_kr = 10 WHERE id = 2;
+    ASSERT perform_maintenance(2, 'TO2');
+    ASSERT (SELECT km_before_to2 FROM cars WHERE id = 2) = 16000;
+    ASSERT (SELECT km_before_kr FROM cars WHERE id = 2) = 10;
+    ASSERT EXISTS (SELECT 1 FROM work_orders WHERE car_id = 2 AND maint_type = 'TO2' AND closed_reason = 'DONE');
+    RAISE NOTICE 'OK 20: отметка диспетчера закрывает заявку и сохраняет ограничение для ТО-2';
+
+    INSERT INTO medical_checks (driver_id, admitted) VALUES (2, true);
+    v_ok := pg_temp.inspect(2, NULL);
+    ASSERT v_ok;
+    INSERT INTO waybills (car_id, driver_id, route_id) VALUES (2, 2, 1) RETURNING * INTO v_wb;
+    ASSERT v_wb.number = 'ПЛ-' || to_char(current_date, 'YYYYMMDD') || '-001';
+    ASSERT EXISTS (SELECT 1 FROM work_orders WHERE car_id = 2 AND maint_type = 'KR' AND status = 'OPEN');
+    UPDATE waybills SET closed_at = clock_timestamp() WHERE id = v_wb.id;
+    RAISE NOTICE 'OK 21: открытая плановая заявка не препятствует оформлению путевого листа';
+
+    UPDATE cars SET km_before_to1 = 100 WHERE id = 2;
+    SELECT id INTO STRICT v_plan FROM work_orders WHERE car_id = 2 AND maint_type = 'TO1' AND status = 'OPEN';
+    v_ok := pg_temp.inspect(2, NULL);
+    ASSERT v_ok;
+    UPDATE cars SET fact_to1 = 3150, km_before_to1 = 450 WHERE id = 2;
+    ASSERT (SELECT closed_reason FROM work_orders WHERE id = v_plan) = 'CANCELLED';
+    ASSERT (SELECT fact_to1 - km_before_to1 FROM cars WHERE id = 2) = 2700;
+    ASSERT pg_temp.reasons(2, 2) = '', pg_temp.reasons(2, 2);
+    RAISE NOTICE 'OK 22: корректирование сохраняет пройденный пробег и отменяет заявку без повторного контроля';
 
     RAISE NOTICE 'ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ';
 END $$;
