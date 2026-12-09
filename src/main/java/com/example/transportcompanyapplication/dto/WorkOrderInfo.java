@@ -7,6 +7,9 @@ public class WorkOrderInfo {
     private String source;
     private String description;
     private String status;
+    private String maintType;
+    private String closedReason;
+    private Double remainingKm;
     private String created;
     private String closed;
     private String garageNo;
@@ -46,6 +49,30 @@ public class WorkOrderInfo {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getMaintType() {
+        return maintType;
+    }
+
+    public void setMaintType(String maintType) {
+        this.maintType = maintType;
+    }
+
+    public String getClosedReason() {
+        return closedReason;
+    }
+
+    public void setClosedReason(String closedReason) {
+        this.closedReason = closedReason;
+    }
+
+    public Double getRemainingKm() {
+        return remainingKm;
+    }
+
+    public void setRemainingKm(Double remainingKm) {
+        this.remainingKm = remainingKm;
     }
 
     public String getCreated() {

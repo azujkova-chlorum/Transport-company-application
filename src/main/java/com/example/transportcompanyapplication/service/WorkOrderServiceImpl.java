@@ -10,8 +10,8 @@ import com.example.transportcompanyapplication.repository.WorkOrderRepository;
 import com.example.transportcompanyapplication.service.api.WorkOrderService;
 import com.example.transportcompanyapplication.util.PatchMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +38,11 @@ public class WorkOrderServiceImpl extends CommonServiceImpl<WorkOrder, Long> imp
             info.setSource(order.getSource());
             info.setDescription(order.getDescription());
             info.setStatus(order.getStatus());
+            info.setMaintType(order.getMaintType());
+            info.setClosedReason(order.getClosedReason());
+            if (order.getMaintType() != null && !"CLOSED".equals(order.getStatus())) {
+                info.setRemainingKm(remainingKm(car, order.getMaintType()));
+            }
             info.setCreated(format.format(order.getCreatedAt()));
             info.setClosed(order.getClosedAt() == null ? null : format.format(order.getClosedAt()));
             info.setGarageNo(car.getGarageNo());
@@ -62,10 +67,20 @@ public class WorkOrderServiceImpl extends CommonServiceImpl<WorkOrder, Long> imp
     }
 
     @Override
+    @Transactional
     public WorkOrder changeStatus(Long id, String status) {
-        WorkOrder order = findById(id);
-        order.setStatus(status);
-        order.setClosedAt("CLOSED".equals(status) ? new Timestamp(System.currentTimeMillis()) : null);
-        return update(order, id);
+        if (!((WorkOrderRepository) repository).setStatus(id, status)) {
+            throw new ResourceNotFoundException("Resource with id = " + id + " not found");
+        }
+        return findById(id);
+    }
+
+    private Double remainingKm(Car car, String maintType) {
+        switch (maintType) {
+            case "TO1": return car.getKmBeforeTo1();
+            case "TO2": return car.getKmBeforeTo2();
+            case "KR": return car.getKmBeforeKr();
+            default: return null;
+        }
     }
 }

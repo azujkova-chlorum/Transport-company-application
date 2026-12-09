@@ -6,6 +6,7 @@ import com.example.transportcompanyapplication.repository.CorrectingRepository;
 import com.example.transportcompanyapplication.service.api.CarService;
 import com.example.transportcompanyapplication.service.api.CorrectingService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CorrectingServiceImpl implements CorrectingService {
@@ -27,6 +28,7 @@ public class CorrectingServiceImpl implements CorrectingService {
     }
 
     @Override
+    @Transactional
     public CorrectingData updateCorrectingData(CorrectingData correctingData) {
         correctingRepository.update(correctingData);
         carService.correctAllCarKilometrage();

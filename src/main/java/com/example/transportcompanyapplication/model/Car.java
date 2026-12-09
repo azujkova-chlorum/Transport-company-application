@@ -311,6 +311,12 @@ public class Car {
         this.factKr = this.normativeKr * K1KR * K3KR;
     }
 
+    public void recalculateKmBefore(double previousTo1, double previousTo2, double previousKr) {
+        kmBeforeTo1 = factTo1 - (previousTo1 - kmBeforeTo1);
+        kmBeforeTo2 = factTo2 - (previousTo2 - kmBeforeTo2);
+        kmBeforeKr = factKr - (previousKr - kmBeforeKr);
+    }
+
     public void setDefaultKmBefore() {
         this.kmBeforeTo1 = this.factTo1;
         this.kmBeforeTo2 = this.factTo2;

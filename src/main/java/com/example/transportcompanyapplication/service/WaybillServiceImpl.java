@@ -10,18 +10,20 @@ import com.example.transportcompanyapplication.model.Route;
 import com.example.transportcompanyapplication.model.Waybill;
 import com.example.transportcompanyapplication.repository.CarRepository;
 import com.example.transportcompanyapplication.repository.DriverRepository;
-import com.example.transportcompanyapplication.repository.InspectionRepository;
-import com.example.transportcompanyapplication.repository.MedicalCheckRepository;
 import com.example.transportcompanyapplication.repository.RouteRepository;
 import com.example.transportcompanyapplication.repository.WaybillRepository;
 import com.example.transportcompanyapplication.service.api.ReleaseService;
 import com.example.transportcompanyapplication.service.api.WaybillService;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 @Service
@@ -30,20 +32,15 @@ public class WaybillServiceImpl implements WaybillService {
     private final CarRepository carRepository;
     private final DriverRepository driverRepository;
     private final RouteRepository routeRepository;
-    private final InspectionRepository inspectionRepository;
-    private final MedicalCheckRepository medicalCheckRepository;
     private final ReleaseService releaseService;
 
     public WaybillServiceImpl(WaybillRepository waybillRepository, CarRepository carRepository,
                               DriverRepository driverRepository, RouteRepository routeRepository,
-                              InspectionRepository inspectionRepository, MedicalCheckRepository medicalCheckRepository,
                               ReleaseService releaseService) {
         this.waybillRepository = waybillRepository;
         this.carRepository = carRepository;
         this.driverRepository = driverRepository;
         this.routeRepository = routeRepository;
-        this.inspectionRepository = inspectionRepository;
-        this.medicalCheckRepository = medicalCheckRepository;
         this.releaseService = releaseService;
     }
 
@@ -82,29 +79,39 @@ public class WaybillServiceImpl implements WaybillService {
             response.setReasons(reasons);
             return response;
         }
-        String number = "ПЛ-" + new SimpleDateFormat("yyyyMMdd").format(new Date()) + "-"
-                + String.format("%03d", waybillRepository.countToday() + 1);
         Waybill waybill = new Waybill();
-        waybill.setNumber(number);
         waybill.setCarId(request.getCarId());
         waybill.setDriverId(request.getDriverId());
         waybill.setRouteId(request.getRouteId());
-        waybill.setInspectionId(inspectionRepository.findTodayPassedId(request.getCarId()));
-        waybill.setMedicalCheckId(medicalCheckRepository.findTodayAdmittedId(request.getDriverId()));
-        waybillRepository.save(waybill);
-        response.setReleased(true);
-        response.setNumber(number);
+        try {
+            Waybill issued = waybillRepository.saveAndFlush(waybill);
+            response.setReleased(true);
+            response.setNumber(issued.getNumber());
+        } catch (DataAccessException failure) {
+            List<String> conflictReasons = releaseConflictReasons(failure);
+            response.setReleased(false);
+            response.setReasons(conflictReasons);
+        }
         return response;
     }
 
+    private List<String> releaseConflictReasons(DataAccessException failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof PSQLException && "PT409".equals(((PSQLException) cause).getSQLState())) {
+                ServerErrorMessage error = ((PSQLException) cause).getServerErrorMessage();
+                return error != null && error.getDetail() != null
+                        ? Arrays.asList(error.getDetail().split("\n"))
+                        : Collections.singletonList("Выпуск на линию запрещен");
+            }
+        }
+        throw failure;
+    }
+
     @Override
+    @Transactional
     public void close(Long id) {
-        Waybill waybill = waybillRepository.findById(id).orElseThrow(
-                () -> new ResourceNotFoundException("Waybill with id = " + id + " not found!")
-        );
-        if (waybill.getClosedAt() == null) {
-            waybill.setClosedAt(new Timestamp(System.currentTimeMillis()));
-            waybillRepository.update(waybill);
+        if (waybillRepository.closeOpen(id) == 0 && !waybillRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Waybill with id = " + id + " not found!");
         }
     }
 }

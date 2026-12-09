@@ -1,5 +1,6 @@
 package com.example.transportcompanyapplication.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -13,17 +14,18 @@ import com.example.transportcompanyapplication.dto.WaybillResponse;
 import com.example.transportcompanyapplication.model.Waybill;
 import com.example.transportcompanyapplication.repository.CarRepository;
 import com.example.transportcompanyapplication.repository.DriverRepository;
-import com.example.transportcompanyapplication.repository.InspectionRepository;
-import com.example.transportcompanyapplication.repository.MedicalCheckRepository;
 import com.example.transportcompanyapplication.repository.RouteRepository;
 import com.example.transportcompanyapplication.repository.WaybillRepository;
 import com.example.transportcompanyapplication.service.api.ReleaseService;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -46,12 +48,6 @@ class WaybillServiceImplTest {
     private RouteRepository routeRepository;
 
     @MockBean
-    private InspectionRepository inspectionRepository;
-
-    @MockBean
-    private MedicalCheckRepository medicalCheckRepository;
-
-    @MockBean
     private ReleaseService releaseService;
 
     @Autowired
@@ -71,7 +67,7 @@ class WaybillServiceImplTest {
         WaybillResponse actualResponse = waybillServiceImpl.release(request);
         assertFalse(actualResponse.getReleased());
         assertSame(reasons, actualResponse.getReasons());
-        verify(waybillRepository, never()).save(any());
+        verify(waybillRepository, never()).saveAndFlush(any());
     }
 
     /**
@@ -79,16 +75,35 @@ class WaybillServiceImplTest {
      */
     @Test
     void testRelease() {
-        when(releaseService.checkRelease(1L, 1L)).thenReturn(new ArrayList<>());
-        when(waybillRepository.countToday()).thenReturn(0);
-        when(waybillRepository.save(any())).thenReturn(new Waybill());
+        when(releaseService.checkRelease(1L, 1L)).thenReturn(Collections.emptyList());
+        Waybill issued = new Waybill();
+        issued.setNumber("ПЛ-20260317-043");
+        when(waybillRepository.saveAndFlush(any())).thenReturn(issued);
         WaybillRequest request = new WaybillRequest();
         request.setCarId(1L);
         request.setDriverId(1L);
         request.setRouteId(1L);
         WaybillResponse actualResponse = waybillServiceImpl.release(request);
         assertTrue(actualResponse.getReleased());
-        assertTrue(actualResponse.getNumber().endsWith("-001"));
-        verify(waybillRepository).save(any());
+        assertEquals(issued.getNumber(), actualResponse.getNumber());
+        verify(waybillRepository).saveAndFlush(any());
+    }
+
+    @Test
+    void returnsEveryReasonWhenInsertLosesTheReleaseRace() {
+        when(releaseService.checkRelease(1L, 1L)).thenReturn(Collections.emptyList());
+        ServerErrorMessage serverError = new ServerErrorMessage(
+                "SERROR\0CPT409\0MВыпуск запрещен\0DТС уже на линии\nВодитель уже на линии\0");
+        when(waybillRepository.saveAndFlush(any()))
+                .thenThrow(new DataIntegrityViolationException("insert failed", new PSQLException(serverError)));
+        WaybillRequest request = new WaybillRequest();
+        request.setCarId(1L);
+        request.setDriverId(1L);
+        request.setRouteId(1L);
+
+        WaybillResponse result = waybillServiceImpl.release(request);
+
+        assertFalse(result.getReleased());
+        assertEquals(Arrays.asList("ТС уже на линии", "Водитель уже на линии"), result.getReasons());
     }
 }

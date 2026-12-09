@@ -27,6 +27,7 @@ import com.example.transportcompanyapplication.repository.HistoryRepository;
 import com.example.transportcompanyapplication.util.PatchMapper;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -704,41 +705,19 @@ class CarServiceImplTest {
      */
     @Test
     void testDoTo1() {
-        Driver driver = new Driver();
-        driver.setDrivingLicense("Driving License");
-        driver.setFirstName("Jane");
-        driver.setId(123L);
-        driver.setLastName("Doe");
-        driver.setMiddleName("Middle Name");
+        Car repaired = new Car();
+        repaired.setId(123L);
+        repaired.setKmBeforeTo1(10.0);
+        repaired.setKmBeforeTo2(10.0);
+        repaired.setKmBeforeKr(10.0);
+        when(carRepository.performMaintenance(123L, "TO1")).thenReturn(true);
+        when(carRepository.findById(123L)).thenReturn(Optional.of(repaired));
 
-        Car car = new Car();
-        car.setAvgKilometrage(10.0d);
-        car.setBrand("Brand");
-        car.setDriver(driver);
-        car.setFactKr(10.0d);
-        car.setFactTo1(10.0d);
-        car.setFactTo2(10.0d);
-        car.setId(123L);
-        car.setKilometrage(10.0d);
-        car.setKmBeforeKr(10.0d);
-        car.setKmBeforeTo1(10.0d);
-        car.setKmBeforeTo2(10.0d);
-        car.setLatitude(10.0d);
-        car.setLicensePlate("License Plate");
-        car.setLongitude(10.0d);
-        car.setModel("Model");
-        car.setNormativeKr(10.0d);
-        car.setNormativeTo1(10.0d);
-        car.setNormativeTo2(10.0d);
-        car.setYear(1);
-        Optional<Car> ofResult = Optional.of(car);
-        doNothing().when(carRepository).update((Car) any());
-        when(carRepository.findById((Long) any())).thenReturn(ofResult);
-        Car actualDoTo1Result = carServiceImpl.doTo1(123L);
-        assertSame(car, actualDoTo1Result);
-        assertEquals(10.0d, actualDoTo1Result.getKmBeforeTo1().doubleValue());
-        verify(carRepository, atLeast(1)).findById((Long) any());
-        verify(carRepository).update((Car) any());
+        Car result = carServiceImpl.doTo1(123L);
+
+        assertSame(repaired, result);
+        assertEquals(10.0, result.getKmBeforeTo1());
+        verify(carRepository).performMaintenance(123L, "TO1");
     }
 
     /**
@@ -746,80 +725,11 @@ class CarServiceImplTest {
      */
     @Test
     void testDoTo13() {
-        Driver driver = new Driver();
-        driver.setDrivingLicense("Driving License");
-        driver.setFirstName("Jane");
-        driver.setId(123L);
-        driver.setLastName("Doe");
-        driver.setMiddleName("Middle Name");
-        Car car = mock(Car.class);
-        when(car.getId()).thenReturn(123L);
-        doNothing().when(car).doTo1();
-        doNothing().when(car).setAvgKilometrage((Double) any());
-        doNothing().when(car).setBrand((String) any());
-        doNothing().when(car).setDriver((Driver) any());
-        doNothing().when(car).setFactKr((Double) any());
-        doNothing().when(car).setFactTo1((Double) any());
-        doNothing().when(car).setFactTo2((Double) any());
-        doNothing().when(car).setId((Long) any());
-        doNothing().when(car).setKilometrage((Double) any());
-        doNothing().when(car).setKmBeforeKr((Double) any());
-        doNothing().when(car).setKmBeforeTo1((Double) any());
-        doNothing().when(car).setKmBeforeTo2((Double) any());
-        doNothing().when(car).setLatitude((Double) any());
-        doNothing().when(car).setLicensePlate((String) any());
-        doNothing().when(car).setLongitude((Double) any());
-        doNothing().when(car).setModel((String) any());
-        doNothing().when(car).setNormativeKr((Double) any());
-        doNothing().when(car).setNormativeTo1((Double) any());
-        doNothing().when(car).setNormativeTo2((Double) any());
-        doNothing().when(car).setYear((Integer) any());
-        car.setAvgKilometrage(10.0d);
-        car.setBrand("Brand");
-        car.setDriver(driver);
-        car.setFactKr(10.0d);
-        car.setFactTo1(10.0d);
-        car.setFactTo2(10.0d);
-        car.setId(123L);
-        car.setKilometrage(10.0d);
-        car.setKmBeforeKr(10.0d);
-        car.setKmBeforeTo1(10.0d);
-        car.setKmBeforeTo2(10.0d);
-        car.setLatitude(10.0d);
-        car.setLicensePlate("License Plate");
-        car.setLongitude(10.0d);
-        car.setModel("Model");
-        car.setNormativeKr(10.0d);
-        car.setNormativeTo1(10.0d);
-        car.setNormativeTo2(10.0d);
-        car.setYear(1);
-        Optional<Car> ofResult = Optional.of(car);
-        doNothing().when(carRepository).update((Car) any());
-        when(carRepository.findById((Long) any())).thenReturn(ofResult);
-        carServiceImpl.doTo1(123L);
-        verify(carRepository, atLeast(1)).findById((Long) any());
-        verify(carRepository).update((Car) any());
-        verify(car).getId();
-        verify(car).doTo1();
-        verify(car).setAvgKilometrage((Double) any());
-        verify(car).setBrand((String) any());
-        verify(car).setDriver((Driver) any());
-        verify(car).setFactKr((Double) any());
-        verify(car).setFactTo1((Double) any());
-        verify(car).setFactTo2((Double) any());
-        verify(car).setId((Long) any());
-        verify(car).setKilometrage((Double) any());
-        verify(car).setKmBeforeKr((Double) any());
-        verify(car).setKmBeforeTo1((Double) any());
-        verify(car).setKmBeforeTo2((Double) any());
-        verify(car).setLatitude((Double) any());
-        verify(car).setLicensePlate((String) any());
-        verify(car).setLongitude((Double) any());
-        verify(car).setModel((String) any());
-        verify(car).setNormativeKr((Double) any());
-        verify(car).setNormativeTo1((Double) any());
-        verify(car).setNormativeTo2((Double) any());
-        verify(car).setYear((Integer) any());
+        when(carRepository.performMaintenance(123L, "TO1")).thenReturn(false);
+
+        assertThrows(ResourceNotFoundException.class, () -> carServiceImpl.doTo1(123L));
+
+        verify(carRepository).performMaintenance(123L, "TO1");
     }
 
     /**
@@ -827,41 +737,19 @@ class CarServiceImplTest {
      */
     @Test
     void testDoTo2() {
-        Driver driver = new Driver();
-        driver.setDrivingLicense("Driving License");
-        driver.setFirstName("Jane");
-        driver.setId(123L);
-        driver.setLastName("Doe");
-        driver.setMiddleName("Middle Name");
+        Car repaired = new Car();
+        repaired.setId(123L);
+        repaired.setKmBeforeTo1(10.0);
+        repaired.setKmBeforeTo2(10.0);
+        repaired.setKmBeforeKr(10.0);
+        when(carRepository.performMaintenance(123L, "TO2")).thenReturn(true);
+        when(carRepository.findById(123L)).thenReturn(Optional.of(repaired));
 
-        Car car = new Car();
-        car.setAvgKilometrage(10.0d);
-        car.setBrand("Brand");
-        car.setDriver(driver);
-        car.setFactKr(10.0d);
-        car.setFactTo1(10.0d);
-        car.setFactTo2(10.0d);
-        car.setId(123L);
-        car.setKilometrage(10.0d);
-        car.setKmBeforeKr(10.0d);
-        car.setKmBeforeTo1(10.0d);
-        car.setKmBeforeTo2(10.0d);
-        car.setLatitude(10.0d);
-        car.setLicensePlate("License Plate");
-        car.setLongitude(10.0d);
-        car.setModel("Model");
-        car.setNormativeKr(10.0d);
-        car.setNormativeTo1(10.0d);
-        car.setNormativeTo2(10.0d);
-        car.setYear(1);
-        Optional<Car> ofResult = Optional.of(car);
-        doNothing().when(carRepository).update((Car) any());
-        when(carRepository.findById((Long) any())).thenReturn(ofResult);
-        Car actualDoTo2Result = carServiceImpl.doTo2(123L);
-        assertSame(car, actualDoTo2Result);
-        assertEquals(10.0d, actualDoTo2Result.getKmBeforeTo2().doubleValue());
-        verify(carRepository, atLeast(1)).findById((Long) any());
-        verify(carRepository).update((Car) any());
+        Car result = carServiceImpl.doTo2(123L);
+
+        assertSame(repaired, result);
+        assertEquals(10.0, result.getKmBeforeTo2());
+        verify(carRepository).performMaintenance(123L, "TO2");
     }
 
     /**
@@ -869,80 +757,11 @@ class CarServiceImplTest {
      */
     @Test
     void testDoTo23() {
-        Driver driver = new Driver();
-        driver.setDrivingLicense("Driving License");
-        driver.setFirstName("Jane");
-        driver.setId(123L);
-        driver.setLastName("Doe");
-        driver.setMiddleName("Middle Name");
-        Car car = mock(Car.class);
-        when(car.getId()).thenReturn(123L);
-        doNothing().when(car).doTo2();
-        doNothing().when(car).setAvgKilometrage((Double) any());
-        doNothing().when(car).setBrand((String) any());
-        doNothing().when(car).setDriver((Driver) any());
-        doNothing().when(car).setFactKr((Double) any());
-        doNothing().when(car).setFactTo1((Double) any());
-        doNothing().when(car).setFactTo2((Double) any());
-        doNothing().when(car).setId((Long) any());
-        doNothing().when(car).setKilometrage((Double) any());
-        doNothing().when(car).setKmBeforeKr((Double) any());
-        doNothing().when(car).setKmBeforeTo1((Double) any());
-        doNothing().when(car).setKmBeforeTo2((Double) any());
-        doNothing().when(car).setLatitude((Double) any());
-        doNothing().when(car).setLicensePlate((String) any());
-        doNothing().when(car).setLongitude((Double) any());
-        doNothing().when(car).setModel((String) any());
-        doNothing().when(car).setNormativeKr((Double) any());
-        doNothing().when(car).setNormativeTo1((Double) any());
-        doNothing().when(car).setNormativeTo2((Double) any());
-        doNothing().when(car).setYear((Integer) any());
-        car.setAvgKilometrage(10.0d);
-        car.setBrand("Brand");
-        car.setDriver(driver);
-        car.setFactKr(10.0d);
-        car.setFactTo1(10.0d);
-        car.setFactTo2(10.0d);
-        car.setId(123L);
-        car.setKilometrage(10.0d);
-        car.setKmBeforeKr(10.0d);
-        car.setKmBeforeTo1(10.0d);
-        car.setKmBeforeTo2(10.0d);
-        car.setLatitude(10.0d);
-        car.setLicensePlate("License Plate");
-        car.setLongitude(10.0d);
-        car.setModel("Model");
-        car.setNormativeKr(10.0d);
-        car.setNormativeTo1(10.0d);
-        car.setNormativeTo2(10.0d);
-        car.setYear(1);
-        Optional<Car> ofResult = Optional.of(car);
-        doNothing().when(carRepository).update((Car) any());
-        when(carRepository.findById((Long) any())).thenReturn(ofResult);
-        carServiceImpl.doTo2(123L);
-        verify(carRepository, atLeast(1)).findById((Long) any());
-        verify(carRepository).update((Car) any());
-        verify(car).getId();
-        verify(car).doTo2();
-        verify(car).setAvgKilometrage((Double) any());
-        verify(car).setBrand((String) any());
-        verify(car).setDriver((Driver) any());
-        verify(car).setFactKr((Double) any());
-        verify(car).setFactTo1((Double) any());
-        verify(car).setFactTo2((Double) any());
-        verify(car).setId((Long) any());
-        verify(car).setKilometrage((Double) any());
-        verify(car).setKmBeforeKr((Double) any());
-        verify(car).setKmBeforeTo1((Double) any());
-        verify(car).setKmBeforeTo2((Double) any());
-        verify(car).setLatitude((Double) any());
-        verify(car).setLicensePlate((String) any());
-        verify(car).setLongitude((Double) any());
-        verify(car).setModel((String) any());
-        verify(car).setNormativeKr((Double) any());
-        verify(car).setNormativeTo1((Double) any());
-        verify(car).setNormativeTo2((Double) any());
-        verify(car).setYear((Integer) any());
+        when(carRepository.performMaintenance(123L, "TO2")).thenReturn(false);
+
+        assertThrows(ResourceNotFoundException.class, () -> carServiceImpl.doTo2(123L));
+
+        verify(carRepository).performMaintenance(123L, "TO2");
     }
 
     /**
@@ -950,41 +769,19 @@ class CarServiceImplTest {
      */
     @Test
     void testDoKr() {
-        Driver driver = new Driver();
-        driver.setDrivingLicense("Driving License");
-        driver.setFirstName("Jane");
-        driver.setId(123L);
-        driver.setLastName("Doe");
-        driver.setMiddleName("Middle Name");
+        Car repaired = new Car();
+        repaired.setId(123L);
+        repaired.setKmBeforeTo1(10.0);
+        repaired.setKmBeforeTo2(10.0);
+        repaired.setKmBeforeKr(10.0);
+        when(carRepository.performMaintenance(123L, "KR")).thenReturn(true);
+        when(carRepository.findById(123L)).thenReturn(Optional.of(repaired));
 
-        Car car = new Car();
-        car.setAvgKilometrage(10.0d);
-        car.setBrand("Brand");
-        car.setDriver(driver);
-        car.setFactKr(10.0d);
-        car.setFactTo1(10.0d);
-        car.setFactTo2(10.0d);
-        car.setId(123L);
-        car.setKilometrage(10.0d);
-        car.setKmBeforeKr(10.0d);
-        car.setKmBeforeTo1(10.0d);
-        car.setKmBeforeTo2(10.0d);
-        car.setLatitude(10.0d);
-        car.setLicensePlate("License Plate");
-        car.setLongitude(10.0d);
-        car.setModel("Model");
-        car.setNormativeKr(10.0d);
-        car.setNormativeTo1(10.0d);
-        car.setNormativeTo2(10.0d);
-        car.setYear(1);
-        Optional<Car> ofResult = Optional.of(car);
-        doNothing().when(carRepository).update((Car) any());
-        when(carRepository.findById((Long) any())).thenReturn(ofResult);
-        Car actualDoKrResult = carServiceImpl.doKr(123L);
-        assertSame(car, actualDoKrResult);
-        assertEquals(10.0d, actualDoKrResult.getKmBeforeKr().doubleValue());
-        verify(carRepository, atLeast(1)).findById((Long) any());
-        verify(carRepository).update((Car) any());
+        Car result = carServiceImpl.doKr(123L);
+
+        assertSame(repaired, result);
+        assertEquals(10.0, result.getKmBeforeKr());
+        verify(carRepository).performMaintenance(123L, "KR");
     }
 
 
@@ -993,80 +790,11 @@ class CarServiceImplTest {
      */
     @Test
     void testDoKr3() {
-        Driver driver = new Driver();
-        driver.setDrivingLicense("Driving License");
-        driver.setFirstName("Jane");
-        driver.setId(123L);
-        driver.setLastName("Doe");
-        driver.setMiddleName("Middle Name");
-        Car car = mock(Car.class);
-        when(car.getId()).thenReturn(123L);
-        doNothing().when(car).doKr();
-        doNothing().when(car).setAvgKilometrage((Double) any());
-        doNothing().when(car).setBrand((String) any());
-        doNothing().when(car).setDriver((Driver) any());
-        doNothing().when(car).setFactKr((Double) any());
-        doNothing().when(car).setFactTo1((Double) any());
-        doNothing().when(car).setFactTo2((Double) any());
-        doNothing().when(car).setId((Long) any());
-        doNothing().when(car).setKilometrage((Double) any());
-        doNothing().when(car).setKmBeforeKr((Double) any());
-        doNothing().when(car).setKmBeforeTo1((Double) any());
-        doNothing().when(car).setKmBeforeTo2((Double) any());
-        doNothing().when(car).setLatitude((Double) any());
-        doNothing().when(car).setLicensePlate((String) any());
-        doNothing().when(car).setLongitude((Double) any());
-        doNothing().when(car).setModel((String) any());
-        doNothing().when(car).setNormativeKr((Double) any());
-        doNothing().when(car).setNormativeTo1((Double) any());
-        doNothing().when(car).setNormativeTo2((Double) any());
-        doNothing().when(car).setYear((Integer) any());
-        car.setAvgKilometrage(10.0d);
-        car.setBrand("Brand");
-        car.setDriver(driver);
-        car.setFactKr(10.0d);
-        car.setFactTo1(10.0d);
-        car.setFactTo2(10.0d);
-        car.setId(123L);
-        car.setKilometrage(10.0d);
-        car.setKmBeforeKr(10.0d);
-        car.setKmBeforeTo1(10.0d);
-        car.setKmBeforeTo2(10.0d);
-        car.setLatitude(10.0d);
-        car.setLicensePlate("License Plate");
-        car.setLongitude(10.0d);
-        car.setModel("Model");
-        car.setNormativeKr(10.0d);
-        car.setNormativeTo1(10.0d);
-        car.setNormativeTo2(10.0d);
-        car.setYear(1);
-        Optional<Car> ofResult = Optional.of(car);
-        doNothing().when(carRepository).update((Car) any());
-        when(carRepository.findById((Long) any())).thenReturn(ofResult);
-        carServiceImpl.doKr(123L);
-        verify(carRepository, atLeast(1)).findById((Long) any());
-        verify(carRepository).update((Car) any());
-        verify(car).getId();
-        verify(car).doKr();
-        verify(car).setAvgKilometrage((Double) any());
-        verify(car).setBrand((String) any());
-        verify(car).setDriver((Driver) any());
-        verify(car).setFactKr((Double) any());
-        verify(car).setFactTo1((Double) any());
-        verify(car).setFactTo2((Double) any());
-        verify(car).setId((Long) any());
-        verify(car).setKilometrage((Double) any());
-        verify(car).setKmBeforeKr((Double) any());
-        verify(car).setKmBeforeTo1((Double) any());
-        verify(car).setKmBeforeTo2((Double) any());
-        verify(car).setLatitude((Double) any());
-        verify(car).setLicensePlate((String) any());
-        verify(car).setLongitude((Double) any());
-        verify(car).setModel((String) any());
-        verify(car).setNormativeKr((Double) any());
-        verify(car).setNormativeTo1((Double) any());
-        verify(car).setNormativeTo2((Double) any());
-        verify(car).setYear((Integer) any());
+        when(carRepository.performMaintenance(123L, "KR")).thenReturn(false);
+
+        assertThrows(ResourceNotFoundException.class, () -> carServiceImpl.doKr(123L));
+
+        verify(carRepository).performMaintenance(123L, "KR");
     }
 
     /**
@@ -1161,7 +889,9 @@ class CarServiceImplTest {
         doNothing().when(car).correctKilometrage((Double) any(), (Double) any(), (Double) any(), (Double) any());
         doNothing().when(car).setAvgKilometrage((Double) any());
         doNothing().when(car).setBrand((String) any());
-        doNothing().when(car).setDefaultKmBefore();
+        when(car.getFactTo1()).thenReturn(10.0);
+        when(car.getFactTo2()).thenReturn(20.0);
+        when(car.getFactKr()).thenReturn(30.0);
         doNothing().when(car).setDriver((Driver) any());
         doNothing().when(car).setFactKr((Double) any());
         doNothing().when(car).setFactTo1((Double) any());
@@ -1243,7 +973,7 @@ class CarServiceImplTest {
         verify(car).correctKilometrage((Double) any(), (Double) any(), (Double) any(), (Double) any());
         verify(car).setAvgKilometrage((Double) any());
         verify(car).setBrand((String) any());
-        verify(car).setDefaultKmBefore();
+        verify(car).recalculateKmBefore(10.0, 20.0, 30.0);
         verify(car).setDriver((Driver) any());
         verify(car).setFactKr((Double) any());
         verify(car).setFactTo1((Double) any());
@@ -1269,9 +999,9 @@ class CarServiceImplTest {
      */
     @Test
     void testCorrectAllCarKilometrage() {
-        when(carRepository.findAll()).thenReturn(new ArrayList<>());
+        when(carRepository.findAllIds()).thenReturn(new ArrayList<>());
         carServiceImpl.correctAllCarKilometrage();
-        verify(carRepository).findAll();
+        verify(carRepository).findAllIds();
     }
 
     /**
@@ -1307,8 +1037,6 @@ class CarServiceImplTest {
         car.setNormativeTo2(10.0d);
         car.setYear(1);
 
-        ArrayList<Car> carList = new ArrayList<>();
-        carList.add(car);
 
         Driver driver1 = new Driver();
         driver1.setDrivingLicense("Driving License");
@@ -1367,7 +1095,7 @@ class CarServiceImplTest {
         car2.setYear(1);
         when(carRepository.save((Car) any())).thenReturn(car2);
         when(carRepository.getById((Long) any())).thenReturn(car1);
-        when(carRepository.findAll()).thenReturn(carList);
+        when(carRepository.findAllIds()).thenReturn(Collections.singletonList(123L));
 
         CorrectingData correctingData = new CorrectingData();
         correctingData.setCityType(CityType.OUT);
@@ -1380,7 +1108,7 @@ class CarServiceImplTest {
         carServiceImpl.correctAllCarKilometrage();
         verify(carRepository).getById((Long) any());
         verify(carRepository).save((Car) any());
-        verify(carRepository).findAll();
+        verify(carRepository).findAllIds();
         verify(correctingRepository).findById((Long) any());
     }
 
@@ -1418,8 +1146,6 @@ class CarServiceImplTest {
         car.setNormativeTo2(10.0d);
         car.setYear(1);
 
-        ArrayList<Car> carList = new ArrayList<>();
-        carList.add(car);
 
         Driver driver1 = new Driver();
         driver1.setDrivingLicense("Driving License");
@@ -1431,7 +1157,9 @@ class CarServiceImplTest {
         doNothing().when(car1).correctKilometrage((Double) any(), (Double) any(), (Double) any(), (Double) any());
         doNothing().when(car1).setAvgKilometrage((Double) any());
         doNothing().when(car1).setBrand((String) any());
-        doNothing().when(car1).setDefaultKmBefore();
+        when(car1.getFactTo1()).thenReturn(10.0);
+        when(car1.getFactTo2()).thenReturn(20.0);
+        when(car1.getFactKr()).thenReturn(30.0);
         doNothing().when(car1).setDriver((Driver) any());
         doNothing().when(car1).setFactKr((Double) any());
         doNothing().when(car1).setFactTo1((Double) any());
@@ -1498,7 +1226,7 @@ class CarServiceImplTest {
         car2.setYear(1);
         when(carRepository.save((Car) any())).thenReturn(car2);
         when(carRepository.getById((Long) any())).thenReturn(car1);
-        when(carRepository.findAll()).thenReturn(carList);
+        when(carRepository.findAllIds()).thenReturn(Collections.singletonList(123L));
 
         CorrectingData correctingData = new CorrectingData();
         correctingData.setCityType(CityType.OUT);
@@ -1511,11 +1239,11 @@ class CarServiceImplTest {
         carServiceImpl.correctAllCarKilometrage();
         verify(carRepository).getById((Long) any());
         verify(carRepository).save((Car) any());
-        verify(carRepository).findAll();
+        verify(carRepository).findAllIds();
         verify(car1).correctKilometrage((Double) any(), (Double) any(), (Double) any(), (Double) any());
         verify(car1).setAvgKilometrage((Double) any());
         verify(car1).setBrand((String) any());
-        verify(car1).setDefaultKmBefore();
+        verify(car1).recalculateKmBefore(10.0, 20.0, 30.0);
         verify(car1).setDriver((Driver) any());
         verify(car1).setFactKr((Double) any());
         verify(car1).setFactTo1((Double) any());

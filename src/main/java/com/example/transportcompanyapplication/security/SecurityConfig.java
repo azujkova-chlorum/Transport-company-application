@@ -3,6 +3,7 @@ package com.example.transportcompanyapplication.security;
 import com.example.transportcompanyapplication.util.JwtUtils;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
@@ -48,6 +49,9 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                 .antMatchers("/api/inspections/**").hasAnyRole("ADMIN", "DISPATCHER", "INSPECTOR", "MECHANIC")
                 .antMatchers("/api/medical-checks/**").hasAnyRole("ADMIN", "DISPATCHER", "MEDIC")
                 .antMatchers("/api/work-orders/**").hasAnyRole("ADMIN", "DISPATCHER", "INSPECTOR", "MECHANIC")
+                .antMatchers("/api/correcting/**").hasRole("ADMIN")
+                .antMatchers(HttpMethod.PUT, "/api/financial-report/data").hasRole("ADMIN")
+                .antMatchers("/api/calendar/**", "/api/financial-report/**").hasAnyRole("ADMIN", "DISPATCHER")
                 .anyRequest().authenticated();
         http.addFilterBefore(authenticationJWTTokenFilter(), UsernamePasswordAuthenticationFilter.class);
     }

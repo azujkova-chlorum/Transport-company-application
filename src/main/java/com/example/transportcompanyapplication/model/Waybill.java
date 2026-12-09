@@ -1,5 +1,8 @@
 package com.example.transportcompanyapplication.model;
 
+import org.hibernate.annotations.Generated;
+import org.hibernate.annotations.GenerationTime;
+
 import javax.persistence.*;
 import java.sql.Timestamp;
 
@@ -10,7 +13,8 @@ public class Waybill {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "number")
+    @Generated(GenerationTime.INSERT)
+    @Column(name = "number", insertable = false, updatable = false)
     private String number;
 
     @Column(name = "car_id")

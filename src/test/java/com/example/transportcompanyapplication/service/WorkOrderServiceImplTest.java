@@ -2,7 +2,6 @@ package com.example.transportcompanyapplication.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -11,6 +10,7 @@ import com.example.transportcompanyapplication.repository.CarRepository;
 import com.example.transportcompanyapplication.repository.WorkOrderRepository;
 import com.example.transportcompanyapplication.util.PatchMapper;
 
+import java.sql.Timestamp;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -42,11 +42,13 @@ class WorkOrderServiceImplTest {
     void testChangeStatus() {
         WorkOrder workOrder = new WorkOrder();
         workOrder.setId(1L);
-        workOrder.setStatus("OPEN");
+        workOrder.setStatus("CLOSED");
+        workOrder.setClosedAt(Timestamp.valueOf("2026-03-17 10:00:00"));
+        when(workOrderRepository.setStatus(1L, "CLOSED")).thenReturn(true);
         when(workOrderRepository.findById(1L)).thenReturn(Optional.of(workOrder));
         WorkOrder actualWorkOrder = workOrderServiceImpl.changeStatus(1L, "CLOSED");
         assertEquals("CLOSED", actualWorkOrder.getStatus());
         assertNotNull(actualWorkOrder.getClosedAt());
-        verify(workOrderRepository).update(any());
+        verify(workOrderRepository).setStatus(1L, "CLOSED");
     }
 }

@@ -13,6 +13,10 @@ public interface WorkOrderRepository extends ExtendedRepository<WorkOrder, Long>
             "ORDER BY (status = 'CLOSED'), id DESC", nativeQuery = true)
     List<WorkOrder> findActual();
 
-    @Query(value = "SELECT count(*) FROM work_orders WHERE car_id = ?1 AND status <> 'CLOSED'", nativeQuery = true)
+    @Query(value = "SELECT set_work_order_status(CAST(?1 AS integer), ?2)", nativeQuery = true)
+    boolean setStatus(Long id, String status);
+
+    @Query(value = "SELECT count(*) FROM work_orders WHERE car_id = ?1 AND status <> 'CLOSED' AND source <> 'PLAN'",
+            nativeQuery = true)
     Integer countOpenByCar(Long carId);
 }

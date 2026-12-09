@@ -22,6 +22,12 @@ public class WorkOrder {
     @Column(name = "status")
     private String status;
 
+    @Column(name = "maint_type", insertable = false, updatable = false)
+    private String maintType;
+
+    @Column(name = "closed_reason", insertable = false, updatable = false)
+    private String closedReason;
+
     @Column(name = "created_at", insertable = false, updatable = false)
     private Timestamp createdAt;
 
@@ -69,6 +75,14 @@ public class WorkOrder {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getMaintType() {
+        return maintType;
+    }
+
+    public String getClosedReason() {
+        return closedReason;
     }
 
     public Timestamp getCreatedAt() {

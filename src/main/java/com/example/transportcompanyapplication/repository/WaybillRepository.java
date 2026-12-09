@@ -2,6 +2,7 @@ package com.example.transportcompanyapplication.repository;
 
 import com.example.transportcompanyapplication.model.Waybill;
 import com.example.transportcompanyapplication.repository.extended.ExtendedRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
@@ -20,6 +21,8 @@ public interface WaybillRepository extends ExtendedRepository<Waybill, Long> {
             nativeQuery = true)
     Waybill findOpenByCar(Long carId);
 
-    @Query(value = "SELECT count(*) FROM waybills WHERE CAST(issued_at AS date) = current_date", nativeQuery = true)
-    Integer countToday();
+    @Modifying
+    @Query(value = "UPDATE waybills SET closed_at = clock_timestamp() WHERE id = ?1 AND closed_at IS NULL",
+            nativeQuery = true)
+    int closeOpen(Long id);
 }
