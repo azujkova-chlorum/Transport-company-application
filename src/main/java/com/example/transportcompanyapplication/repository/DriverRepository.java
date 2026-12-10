@@ -9,9 +9,8 @@ import java.util.List;
 
 @Repository
 public interface DriverRepository extends ExtendedRepository<Driver, Long> {
-    @Query(value = "SELECT " +
-            "d.id, d.last_name, d.first_name, d.middle_name, d.driving_license" +
-            " FROM cars right join drivers d on d.id = cars.driver_id where driver_id IS NULL"
-            , nativeQuery = true)
+    @Query(value = "SELECT d.* FROM drivers d " +
+            "WHERE NOT EXISTS (SELECT 1 FROM cars c WHERE c.driver_id = d.id) ORDER BY d.id",
+            nativeQuery = true)
     List<Driver> getFreeDrivers();
 }
