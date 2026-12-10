@@ -34,37 +34,50 @@ PostgreSQL), поэтому соблюдаются независимо от к�
 - PostgreSQL 12 или новее;
 - Node.js 18 или новее — только для скрипта моделирования.
 
-## Запуск
+## Запуск с нуля
 
-1. Создайте базу данных:
+1. Установите PostgreSQL 16, Maven 3 и JDK. Сборка проверена на JDK 8
+   и JDK 21. На JDK новее 8 добавляйте `-Dmaven.compiler.release=8`.
+2. Создайте пустую базу от имени пользователя, который будет выполнять
+   миграции. Пример для локальной БД и пользователя `postgres`.
 
    ```sh
-   createdb -U postgres TransportCompanyDB
+   createdb -U postgres transport_demo
+   export SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/transport_demo
+   export SPRING_DATASOURCE_USERNAME=postgres
+   read -rsp 'Пароль PostgreSQL: ' DB_PASSWORD; echo
+   export DB_PASSWORD
+   export JWT_SECRET="$(openssl rand -hex 32)"
    ```
 
-2. Укажите `DB_PASSWORD` и `JWT_SECRET` в окружении процесса. Для изменения
-   адреса БД и пользователя задайте `SPRING_DATASOURCE_URL` и
-   `SPRING_DATASOURCE_USERNAME`. Spring Boot применяет миграции Flyway при запуске.
-
-3. Соберите и запустите приложение:
+3. Запустите приложение. Flyway применит V1 и V2.
 
    ```sh
    mvn spring-boot:run
+   # На JDK 21: mvn -Dmaven.compiler.release=8 spring-boot:run
    ```
 
-   На JDK новее 8 добавьте `-Dmaven.compiler.release=8`:
+API будет доступен по адресу `http://localhost:8080/api`. Для клиентского
+запуска используйте ту же ветку и соответствующий порт API. [Инструкция Vue](https://github.com/azujkova-chlorum/Transport-company-application-UI/blob/thesis-recovery/README.md)
 
-   ```sh
-   mvn spring-boot:run -Dmaven.compiler.release=8
-   ```
+## Демонстрационные данные
 
-Сервер доступен по адресу `http://localhost:8080/api`.
+На отдельной пустой базе `transport_demo` после миграций выполните:
 
-## Учетные записи по умолчанию
+```sh
+read -rsp 'Пароль синтетических учётных записей: ' DEMO_PASSWORD; echo
+export DEMO_PASSWORD
+psql -U postgres -d transport_demo -f demo/prepare.sql
+```
 
-Скрипт инициализации создаёт учётные записи «Технический директор»,
-«Диспетчер», «Устройство», «Контролер», «Медик» и «Мастер». Для работы
-задайте собственные пароли учётных записей. Храните секреты вне Git.
+Задайте пароль длиной не менее 12 символов и не более 72 байт.
+Скрипт создаёт учебных водителей, транспорт с ID 1–10 для симулятора,
+историю пробега и шесть учётных записей с этим паролем. Логины —
+`demo-admin`, `demo-dispatcher`, `demo-inspector`, `demo-medic`,
+`demo-mechanic` и `demo-device`. Для автоматизированного прогона создайте
+отдельную пустую базу `transport_e2e` и загрузите только учётные записи
+параметром `-v demo_accounts_only=true`. Фикстуры требуют доступного
+расширения PostgreSQL `pgcrypto`.
 
 ## Обновление базы
 
@@ -99,17 +112,23 @@ bash db-tests/test_concurrency.sh -U postgres -d tc_concurrency
 Первый скрипт выводит результаты 22 сценариев. Второй запускает параллельный
 выпуск одной машины, одного водителя и двух независимых пар.
 
-## Моделирование работы системы
+## Передача координат
 
-Скрипт строит маршруты через Mapbox Directions API и по очереди отправляет
-координаты транспортных средств на сервер. Ключ Mapbox и пароль учетной записи
-устройства передаются через переменные окружения:
+Для демонстрации без внешнего сервиса маршрутизации отправьте учебные точки
+двух подготовленных машин через настоящий API.
 
 ```sh
-cd simulation
-node simulate.js  # MAPBOX_TOKEN и DEVICE_PASSWORD должны быть заданы в окружении
+API_URL=http://localhost:8080/api node demo/send-points.mjs
 ```
 
-Дополнительные переменные: `API_URL` (по умолчанию `http://localhost:8080/api`),
-`DEVICE_LOGIN` (по умолчанию «Устройство»), `STEP_MS` — интервал отправки
-координат в миллисекундах (по умолчанию 2000).
+Для маршрутов по дорогам симулятору дополнительно нужен действующий
+`MAPBOX_TOKEN` и Node.js 18 или новее. Задайте ключ Mapbox в окружении,
+затем запустите из корня сервера:
+
+```sh
+DEVICE_LOGIN=demo-device DEVICE_PASSWORD="$DEMO_PASSWORD" node simulation/simulate.js
+```
+
+`API_URL` задаёт адрес API, по умолчанию `http://localhost:8080/api`.
+`STEP_MS` задаёт интервал отправки координат, по умолчанию 2000 мс.
+Карта в Vue использует OpenStreetMap и обходится без ключа Mapbox.
