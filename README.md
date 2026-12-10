@@ -42,7 +42,7 @@ PostgreSQL), поэтому соблюдаются независимо от к�
    миграции. Пример для локальной БД и пользователя `postgres`.
 
    ```sh
-   createdb -U postgres transport_demo
+   createdb -h 127.0.0.1 -U postgres transport_demo
    export SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/transport_demo
    export SPRING_DATASOURCE_USERNAME=postgres
    read -rsp 'Пароль PostgreSQL: ' DB_PASSWORD; echo
@@ -60,6 +60,16 @@ PostgreSQL), поэтому соблюдаются независимо от к�
 API будет доступен по адресу `http://localhost:8080/api`. Для клиентского
 запуска используйте ту же ветку и соответствующий порт API. [Инструкция Vue](https://github.com/azujkova-chlorum/Transport-company-application-UI/blob/thesis-recovery/README.md)
 
+Если PostgreSQL запускается через Docker, вместо ручного создания базы
+можно инициализировать её в новом контейнере. Задайте `DB_PASSWORD` до
+выполнения команды:
+
+```sh
+export POSTGRES_PASSWORD="$DB_PASSWORD"
+docker run -d --name transport-pg -e POSTGRES_PASSWORD -e POSTGRES_DB=transport_demo \
+  -p 127.0.0.1:5432:5432 postgres:16
+```
+
 ## Демонстрационные данные
 
 На отдельной пустой базе `transport_demo` после миграций выполните:
@@ -67,7 +77,7 @@ API будет доступен по адресу `http://localhost:8080/api`. �
 ```sh
 read -rsp 'Пароль синтетических учётных записей: ' DEMO_PASSWORD; echo
 export DEMO_PASSWORD
-psql -U postgres -d transport_demo -f demo/prepare.sql
+psql -h 127.0.0.1 -U postgres -d transport_demo -f demo/prepare.sql
 ```
 
 Задайте пароль длиной не менее 12 символов и не более 72 байт.
@@ -105,8 +115,8 @@ mvn test -Dmaven.compiler.release=8
 с соответствующим `SPRING_DATASOURCE_URL`, затем остановите тестовый сервер.
 
 ```sh
-psql -U postgres -d tc_test -v ON_ERROR_STOP=1 -f db-tests/test_release.sql
-bash db-tests/test_concurrency.sh -U postgres -d tc_concurrency
+psql -h 127.0.0.1 -U postgres -d tc_test -v ON_ERROR_STOP=1 -f db-tests/test_release.sql
+bash db-tests/test_concurrency.sh -h 127.0.0.1 -U postgres -d tc_concurrency
 ```
 
 Первый скрипт выводит результаты 22 сценариев. Второй запускает параллельный
@@ -132,3 +142,5 @@ DEVICE_LOGIN=demo-device DEVICE_PASSWORD="$DEMO_PASSWORD" node simulation/simula
 `API_URL` задаёт адрес API, по умолчанию `http://localhost:8080/api`.
 `STEP_MS` задаёт интервал отправки координат, по умолчанию 2000 мс.
 Карта в Vue использует OpenStreetMap и обходится без ключа Mapbox.
+
+[Итоговая матрица соответствия ВКР](docs/conformance.md) · [Сценарий защиты](docs/defense.md)
